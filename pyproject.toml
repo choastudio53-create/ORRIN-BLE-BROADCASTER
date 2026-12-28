@@ -1,0 +1,12 @@
+[project]
+name = "orrin-ble-broadcaster"
+version = "0.1.0"
+description = "Controlled BLE discovery and broadcasting orchestration toolkit"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "Robiul"}
+]
+
+[project.urls]
+Repository = "https://github.com/YOUR_USERNAME/ORRIN-BLE-BROADCASTER"

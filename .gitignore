@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs
+logs/*
+!logs/.gitkeep
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Android
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+
+# IDE
+.idea/
+.vscode/
+
+# Temporary
+*.tmp
+*.bak
+.DS_Store
