@@ -1,15 +1,17 @@
-
 package com.orrin.ble;
 
 import android.Manifest;
 import android.app.Activity;
 import android.os.Bundle;
 import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.view.Gravity;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Button;
 
 import java.util.Map;
 import java.util.ArrayList;
@@ -18,17 +20,25 @@ import java.util.List;
 public class MainActivity extends Activity {
 
     private static final int BLE_PERMISSION_REQUEST = 1001;
+    private static final int SCAN_DURATION_SECONDS = 10;
 
     private TextView status;
+    private TextView results;
+    private Button scanButton;
+
+    private BleDiscoveryManager discoveryManager;
+    private final Handler handler = new Handler(Looper.getMainLooper());
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        discoveryManager = new BleDiscoveryManager(this);
+
         LinearLayout layout = new LinearLayout(this);
         layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setGravity(Gravity.CENTER);
-        layout.setPadding(32, 32, 32, 32);
+        layout.setGravity(Gravity.CENTER_HORIZONTAL);
+        layout.setPadding(32, 40, 32, 32);
         layout.setBackgroundColor(Color.rgb(18, 18, 18));
 
         TextView title = new TextView(this);
@@ -41,9 +51,22 @@ public class MainActivity extends Activity {
         status.setTextColor(Color.WHITE);
         status.setTextSize(15);
         status.setGravity(Gravity.CENTER);
+        status.setPadding(0, 24, 0, 24);
+
+        scanButton = new Button(this);
+        scanButton.setText("START BLE SCAN (10 SEC)");
+        scanButton.setOnClickListener(v -> startBleScan());
+
+        results = new TextView(this);
+        results.setTextColor(Color.WHITE);
+        results.setTextSize(13);
+        results.setPadding(0, 24, 0, 0);
+        results.setText("Discovered Devices:\nNone");
 
         layout.addView(title);
         layout.addView(status);
+        layout.addView(scanButton);
+        layout.addView(results);
 
         setContentView(layout);
 
@@ -112,12 +135,8 @@ public class MainActivity extends Activity {
             if (allGranted) {
                 inspectBleCapabilities();
             } else {
-                status.setText(
-                    "Android Native Bridge\n\n" +
-                    "Permission Status: Denied\n\n" +
-                    "BLE capability inspection requires " +
-                    "the requested permissions."
-                );
+                status.setText("BLE Permissions Denied");
+                scanButton.setEnabled(false);
             }
         }
     }
@@ -130,7 +149,7 @@ public class MainActivity extends Activity {
                 BleCapabilityDetector.inspect(this);
 
             String report =
-                "\nAndroid Native Bridge\n\n" +
+                "Android Native Bridge\n\n" +
                 "Application: Initialized\n" +
                 "Bridge: Connected\n\n" +
                 "BLE Hardware: " +
@@ -146,25 +165,98 @@ public class MainActivity extends Activity {
                 "Connect Permission: " +
                 capabilities.get("connect_permission") + "\n" +
                 "Advertise Permission: " +
-                capabilities.get("advertise_permission") + "\n\n" +
+                capabilities.get("advertise_permission") + "\n" +
                 "Permissions Granted: " +
                 capabilities.get("runtime_permissions_granted");
 
             status.setText(report);
 
-        } catch (SecurityException e) {
-
-            status.setText(
-                "BLE Inspection Failed\n\n" +
-                "Security Exception: Permission unavailable"
-            );
-
         } catch (Exception e) {
 
             status.setText(
-                "BLE Inspection Failed\n\n" +
-                "Error: " + e.getClass().getSimpleName()
+                "BLE Inspection Failed: " +
+                e.getClass().getSimpleName()
             );
         }
+    }
+
+    private void startBleScan() {
+
+        scanButton.setEnabled(false);
+        results.setText("Scanning nearby BLE devices...");
+
+        boolean started = discoveryManager.startScan(
+            SCAN_DURATION_SECONDS
+        );
+
+        if (!started) {
+            status.setText(
+                "BLE Scan could not start.\n" +
+                "Check Bluetooth and permissions."
+            );
+            results.setText("No scan results.");
+            scanButton.setEnabled(true);
+            return;
+        }
+
+        status.setText("BLE Discovery: Scanning (10 seconds)");
+
+        handler.postDelayed(() -> {
+
+            Map<String, Map<String, Object>> devices =
+                discoveryManager.getDiscoveredDevices();
+
+            StringBuilder report = new StringBuilder();
+            report.append("Discovered Devices: ")
+                .append(devices.size())
+                .append("\n\n");
+
+            if (devices.isEmpty()) {
+                report.append("No BLE devices discovered.");
+            } else {
+
+                int index = 1;
+
+                for (Map<String, Object> device : devices.values()) {
+
+                    report.append("Device ")
+                        .append(index++)
+                        .append("\n");
+
+                    report.append("Name: ")
+                        .append(device.get("name"))
+                        .append("\n");
+
+                    report.append("Address: ")
+                        .append(device.get("address"))
+                        .append("\n");
+
+                    report.append("RSSI: ")
+                        .append(device.get("rssi"))
+                        .append(" dBm\n");
+
+                    report.append("Connectable: ")
+                        .append(device.get("connectable"))
+                        .append("\n\n");
+                }
+            }
+
+            results.setText(report.toString());
+            status.setText("BLE Discovery: Completed");
+            scanButton.setEnabled(true);
+
+        }, (SCAN_DURATION_SECONDS * 1000L) + 500L);
+    }
+
+    @Override
+    protected void onDestroy() {
+
+        if (discoveryManager != null) {
+            discoveryManager.stopScan();
+        }
+
+        handler.removeCallbacksAndMessages(null);
+
+        super.onDestroy();
     }
 }
